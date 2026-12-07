@@ -11,8 +11,8 @@
                 $functionParams=$jsonInput["params"];
                 $testParameter=$functionParams["testParameter"];
                 $secondParameter=$functionParams["secondParameter"];
-                $returnMessage="Test Parameter was " .$testParameter . " and second parameter was " . $secondParameter . testOperation();
-                
+                //$returnMessage="Test Parameter was " .$testParameter . " and second parameter was " . $secondParameter . testOperation();       
+                $returnMessage="Test Parameter was " .$testParameter . " and second parameter was " . $secondParameter;               
                 break;
             }  
         case 'readUpload':
@@ -39,6 +39,12 @@
                 $email=$params["email"];
                 $returnMessage=mergeRecord($firstName,$lastName,$title,$resource,$email);
                 break;
+            }
+        case 'fetchOrgId':
+            {
+                 $returnMessage='Fetch orgId backend fired';
+                 $returnMessage=fetchOrgId();
+                 break;
             }
         
     }

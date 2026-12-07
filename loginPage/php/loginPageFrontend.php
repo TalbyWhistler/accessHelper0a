@@ -22,6 +22,8 @@
         <a href="../index.php">No account? Make one here!</a>
       ';
 
+      $secretButtons = createElement("p","buttonOutput","output","");
+
       $loginPanelContents=$title.
       $br.
         $loginIndicator.
@@ -38,7 +40,8 @@
         $br.
         $statusIndicator.
         $br.
-        $createLink;
+        $createLink.
+        $secretButtons;
         
         
       $loginPanel=createElement('div','loginPanelContainer','panelContainer',$loginPanelContents);

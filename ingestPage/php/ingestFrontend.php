@@ -1,5 +1,5 @@
 <?php 
-    include 'php/tools.php';
+    include_once 'php/tools.php';
 
     if(isset($_GET["success"]))
         {
@@ -31,10 +31,12 @@
     $dbOutputArea=createElement('p','dbOutputArea','outputArea','');
     $uploadOutputArea=createElement('p','uploadOutputArea','outputArea','');
 
+    $backButton='<button onclick="handleBackButton()">Back to Admin</button>';
+
     
     $uploadForm = 
     '
-    <form action="php/uploadSheet.php" method="post" enctype="multipart/form-data">
+    <form action="../ingestPage/php/uploadSheet.php" method="post" enctype="multipart/form-data">
     <input type="file" id="fileToUpload" name="fileToUpload"/>
     <br/>
     <input type="submit" id="submit" name="submit" value="Upload File"/>
@@ -50,7 +52,9 @@
            // $br.
             $indicator.
             $br.
-            $readUploadButton;
+            $readUploadButton.
+            $br. 
+            $backButton;
 
 
     $ingestPanel=createElement('div','ingestContainer','areaContainer',$panelOutput);

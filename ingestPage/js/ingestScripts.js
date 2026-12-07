@@ -10,12 +10,29 @@ function attachStyleSheet()
 }
 
 
-
+function handleBackButton()
+{
+    window.location.href='../adminPage/';
+}
 
 function fetchResources()
 {
     console.log("Fetch resources");
     callBackend("readResources","",printResources);
+}
+
+let org_id=0;
+
+function fetchOrgId()
+{
+    console.log("Fetch orgId");
+    let functionName='fetchOrgId';
+    callBackend(functionName,'',setOrgId);
+}
+
+function setOrgId(data)
+{
+    org_id=data;
 }
 
 function printResources(resourceOutput)
@@ -118,8 +135,11 @@ function uploadCancel()
 
 function printFileInfo(fileInfo)
 {
-    //console.log(fileInfo);
-    let inputDataLinesArray=fileInfo.split("\n");
+    console.log("Print file info");
+    console.log(fileInfo);
+ //   return ;
+    //let inputDataLinesArray=fileInfo.split("\n");
+    let inputDataLinesArray=fileInfo.split(/\r?\n/);
     //let inputDataArray=fileInfo.split(',');
     
     let outputOpener=
@@ -191,6 +211,7 @@ function ingestInit()
 
     attachStyleSheet();
     fetchResources();
+    fetchOrgId();
 }
 
 ingestInit();

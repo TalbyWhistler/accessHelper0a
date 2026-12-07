@@ -8,8 +8,12 @@ function testFunction()
 
 function fetchApprovedRequests()
 {
-    include_once 'connect.php';
-    $status='Yes';
+   //  global $conn;
+    include 'connect.php';
+
+    
+  //  $status='Yes';
+    $status='approved';
     $stmt=$conn->prepare('select * from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
     
@@ -29,10 +33,40 @@ function fetchApprovedRequests()
     return false;
 }
 
+
+function fetchApprovedRequestsB()
+{
+   //  global $conn;
+    include 'connect.php';
+
+    
+  //  $status='Yes';
+    $status='approved';
+    $org_id=fetchOrgId();
+    $stmt=$conn->prepare('select * from request2 where requestStatus=? and orgId=?');
+    $stmt->bind_param("si",$status,$orgId);
+    
+    $outputArray=[];
+    if($stmt->execute())
+        {
+        $results=$stmt->get_result();
+        while($row=$results->fetch_assoc())
+            {
+                $requesterId=$row["requesterId"];
+                $resourceId=$row["resourceId"];
+                $unitArray=['requesterId'=>$requesterId,'resourceId'=>$resourceId];
+                array_push($outputArray,$unitArray);
+            }
+             return $outputArray;
+        }
+    return false;
+}
+
 function fetchRejectedRequests()
 {
-    include_once 'connect.php';
-    $status='No';
+    include 'connect.php';
+  //  $status='No';
+    $status='rejected';
     $stmt=$conn->prepare('select * from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
     
@@ -54,7 +88,7 @@ function fetchRejectedRequests()
 
 function fetchNeedInfoRequests()
 {
-    include_once 'connect.php';
+    include 'connect.php';
     $status='NeedInfo';
     $stmt=$conn->prepare('select * from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
@@ -77,13 +111,13 @@ function fetchNeedInfoRequests()
 
 function purgeApproved()
 {
-    include_once 'connect.php';
-    $status='Yes';
+    include 'connect.php';
+    $status='approved';
     $stmt=$conn->prepare('delete from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
     if($stmt->execute())
         {
-            return 'Approved list purged';
+            return 'rgeAp';
         }
         else 
             {
@@ -93,8 +127,8 @@ function purgeApproved()
 
 function purgeRejected()
 {
-    include_once 'connect.php';
-    $status='No';
+    include'connect.php';
+    $status='rejected';
     $stmt=$conn->prepare('delete from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
     if($stmt->execute())
@@ -110,7 +144,7 @@ function purgeRejected()
 
 function purgeNeedInfo()
 {
-    include_once 'connect.php';
+    include 'connect.php';
     $status='NeedInfo';
     $stmt=$conn->prepare('delete from request2 where requestStatus=?');
     $stmt->bind_param("s",$status);
@@ -124,6 +158,7 @@ function purgeNeedInfo()
             }
 }
 
+// potentially a function to JUST generate the full hypertext of an email much like the testRequestMessage in the function below 
 
 function createRequest($requester,$resource)
 {
@@ -190,36 +225,141 @@ function createRequest($requester,$resource)
     $rem=$requesterInfoArray[0]["email"];
     $reTe=$requesterInfoArray[0]["team"];
     $status='pending';
-    $testRequestMessage =
-    "
-        To $fn $ln,
-        This is a request for $rfn $rln, $rt to get access to the $re resource.
-    ";
+    if($rfn)
+        {
+            $testRequestMessage =
+            "
+                To $fn $ln,
+                This is a request for $rfn $rln, $rt from $reTe to get access to the $re resource.
+                Please indicate your approval by clicking on the appropriate link below
+            ";
+        }
+    else 
+        {
+            $testRequestMessage =
+            "
+                To $fn $ln,
+                This is a request for $requester to get access to the $resource resource.
+                Please indicate your approval by clicking on the appropriate link below
+            ";
+            $rem=$requester;
+            $re=$resource;
+        }
+    
     // translate the above into a database/database entry
-    $stmt=$conn->prepare("insert into request2(requesterId,requesterTitle,requesterTeam,resourceId,requestStatus) values(?,?,?,?,?)");
-    $stmt->bind_param("sssss",$rem,$rt,$reTe,$re,$status);
+    // fetch $org_id;
+  //  $stmt=$conn->prepare("insert into request2(requesterId,requesterTitle,requesterTeam,resourceId,requestStatus) values(?,?,?,?,?)");
+    
+    // $stmt->bind_param("sssss",$rem,$rt,$reTe,$re,$status);
+    $org_id=fetchOrgNumber();
+    $stmt=$conn->prepare("insert into request2(requesterId,requesterTitle,requesterTeam,resourceId,requestStatus,orgId) values(?,?,?,?,?,?)");
+    $stmt->bind_param("sssssi",$rem,$rt,$reTe,$re,$status,$org_id);
     if($stmt->execute())
         {
             $returnMessage="Record updated";
+            ////////
+            $reqId=fetchRequestNumber($rem,$re);
+            $approverEmail=fetchApproverEmail($re);
+            storeRequest($reqId,$approverEmail,$testRequestMessage);
+
         }
         else 
             {
                 $returnMessage="Error updating";
             }
-    $returnMessage = $testRequestMessage;
+  //  $returnMessage = $testRequestMessage;
   
     return $returnMessage;
 }
 
+function returnListenerLinks($requestNumber)
+{
+  //  $HOST = 'http://localhost/accessHelper2a/listener/listen.php';
+    $HOST = 'https://oyster-app-i86ol.ondigitalocean.app/listener/listen.php';
+    $approveParams='?requestId='.$requestNumber.'&response=approve';
+    $rejectParams='?requestId='.$requestNumber.'&response=reject';
+    $needInfoParams='?requestId='.$requestNumber.'&response=needinfo';
+    $fullOutput=
+    "
+     <a href='$HOST$approveParams'>Approve</a>
+     <a href='$HOST$rejectParams'>Reject</a>
+     <a href='$HOST$needInfoParams'>Need More Information</a>
+    ";
+    return $fullOutput;
+}
 
+function storeRequest($requestId,$approverId,$requestText)
+{
+    // might want to trigger the emailer from here and delete them from requests as we go
+    include 'connect.php';
+    $orgId=fetchOrgNumber();
+    $extraLinks=returnListenerLinks($requestId);
+    $requestText=$requestText.$extraLinks;
+   // $requestText=$requestText+returnListenerLinks($requestId);
+    $stmt=$conn->prepare("insert into requests(requestId,approverEmail,requestText,orgId) values(?,?,?,?)");
+    $stmt->bind_param("issi",$requestId,$approverId,$requestText,$orgId);
+    if($stmt->execute())
+        {
+            return true;
+        }
+        else 
+            {
+                return false;
+            }
+
+}
+
+
+function fetchApproverEmail($resourceId)
+{
+    include 'connect.php';
+    $orgId=fetchOrgNumber();
+    $stmt=$conn->prepare("select approverEmail from resource2 where orgId=? and resourceName=?");
+    $stmt->bind_param("is",$orgId,$resourceId);
+    $stmt->execute();
+    $results=$stmt->get_result();
+    while($row=$results->fetch_assoc())
+        {
+            $value=$row["approverEmail"];
+            return $value;
+        }
+    return $false;
+}
+
+function fetchRequestNumber($requesterEmail,$resourceId)
+{
+    include 'connect.php';
+    $orgId=fetchOrgNumber();
+    $stmt=$conn->prepare("select requestId from request2 where requesterId=? and resourceId=? and orgId=? order by orgId desc");
+    $stmt->bind_param("ssi",$requesterEmail,$resourceId,$orgId);
+    $stmt->execute();
+    $results=$stmt->get_result();
+    while($row=$results->fetch_assoc())
+        {
+            $value=$row["requestId"];
+        }
+    if($value)
+        {
+            return $value;
+        }
+    else 
+        {
+            return false;
+        }
+}
 
 function fetchPendingRequests()
 {
     $returnMessage='';
-    include_once 'connect.php';
+    include 'connect.php';
     $requestStatus='pending';
-    $stmt=$conn->prepare("select * from request2 where requestStatus=?");
-    $stmt->bind_param("s",$requestStatus);
+    $org_id=fetchOrgNumber();
+    if(!isset($org_id))
+        {
+            $org_id=99;
+        }
+    $stmt=$conn->prepare("select * from request2 where requestStatus=? and orgId=?");
+    $stmt->bind_param("si",$requestStatus,$org_id);
     $outputArray=[];
     if ($stmt->execute())
         {
@@ -239,10 +379,11 @@ function fetchPendingRequests()
 function fetchsentRequests()
 {
     $returnMessage='';
-    include_once 'connect.php';
+    include 'connect.php';
     $requestStatus='sent';
-    $stmt=$conn->prepare("select * from request2 where requestStatus=?");
-    $stmt->bind_param("s",$requestStatus);
+    $org_id=fetchOrgNumber();
+    $stmt=$conn->prepare("select * from request2 where requestStatus=? and orgId=?");
+    $stmt->bind_param("si",$requestStatus,$org_id);
     $outputArray=[];
     if ($stmt->execute())
         {
@@ -292,9 +433,10 @@ function userLookupByEmail($userEmail)
 function fetchResourceInfo($resourceName)
 {
     //return "Fetch resource info operations has fired with resource ".$resourceName;
-    include_once 'connect.php';
-    $stmt=$conn->prepare("select * from resource2 where resourceName=?");
-    $stmt->bind_param("s",$resourceName);
+    include 'connect.php';
+    $org_id=fetchOrgNumber();
+    $stmt=$conn->prepare("select * from resource2 where resourceName=? and orgId=?");
+    $stmt->bind_param("si",$resourceName,$org_id);
     $outputArray=[];
     if ($stmt->execute())
         {
@@ -320,8 +462,10 @@ function fetchResourceInfo($resourceName)
 
 function fetchResourceList()
 {
-    include_once 'connect.php';
-    $stmt=$conn->prepare("select resourceName from resource2");
+    include 'connect.php';
+    $org_id=fetchOrgNumber();
+    $stmt=$conn->prepare("select resourceName from resource2 where orgId=?");
+    $stmt->bind_param("i",$org_id);
     $outputArray=[];
     if($stmt->execute())
         {
@@ -346,12 +490,14 @@ function sendPendingRequests()
     // transfers requests from one list to the next but the emails have to go out during this process.
     include_once 'connect.php';
     $returnMessage = 'sendPendingRequests operations has fired';
-    $stmt=$conn->prepare("select * from request2");
+    $org_id=fetchOrgNumber();
+    $stmt=$conn->prepare("select * from request2 where orgId=?");
+    $stmt->bind_param("i",$org_id);
     $pendingArray=[];
     $sentStatus='sent';
     if ($stmt->execute())
         {
-            $returnMessage="";
+            $returnMessage="Ok";
             $results=$stmt->get_result();
             while($row=$results->fetch_assoc())
                 {
@@ -487,6 +633,198 @@ function composeMail($requesterId,$resourceId)
   }
     */
 
+}
+
+
+
+
+function setupApprovedTest()
+{
+    include_once 'connect.php';
+    $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='approved';
+    $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus)values(?,?,?,?,?)");
+    $stmt->bind_param("sssss",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus);
+    $stmt->execute();
+    
+}
+
+function tearDownApprovedTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $requesterId='dave.test@test.org';
+    $stmt->bind_param("s",$requesterId);
+    $stmt->execute();
+}
+
+function setupRejectedTest()
+{
+    include_once 'connect.php';
+    $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='rejected';
+    $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus)values(?,?,?,?,?)");
+    $stmt->bind_param("sssss",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus);
+    $stmt->execute();
+    
+}
+
+function tearDownRejectedTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $requesterId='dave.test@test.org';
+    $stmt->bind_param("s",$requesterId);
+    $stmt->execute();
+}
+
+function setupNeedInfoTest()
+{
+    include_once 'connect.php';
+    $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='NeedInfo';
+    $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus)values(?,?,?,?,?)");
+    $stmt->bind_param("sssss",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus);
+    $stmt->execute();
+    
+}
+
+function tearNeedInfoTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $requesterId='dave.test@test.org';
+    $stmt->bind_param("s",$requesterId);
+    $stmt->execute();
+}
+
+function setupPendingTest()
+{
+    include_once 'connect.php';
+    $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='pending';
+    $orgId=99;
+
+    $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus,orgId)values(?,?,?,?,?,?)");
+    $stmt->bind_param("sssssi",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus,$orgId);
+    $stmt->execute();
+    
+}
+
+function tearDownPendingTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $requesterId='dave.test@test.org';
+    $stmt->bind_param("s",$requesterId);
+    $stmt->execute();
+}
+
+
+function tearDownCreateRequest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $testName="stephen.tatone@mohawkcollege.ca";
+    $stmt->bind_param("s",$testName);
+    $stmt->execute();
+}
+
+
+function setupSentRequestsTest()
+{
+     include 'connect.php';
+     $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus)values(?,?,?,?,?)");
+      $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='sent';
+     $stmt->bind_param("sssss",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus);
+     $stmt->execute();
+     }
+
+
+function teardownSentRequestsTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $testName="dave.test@test.org";
+    $stmt->bind_param("s",$testName);
+    $stmt->execute();
+}
+
+function setupFetchResourceInfoTest()
+{
+    include 'connect.php';
+    $firstName="King";
+    $lastName="James";
+    $title="King";
+    $resource="Test File";
+    $email="king@king.org";
+    $stmt=$conn->prepare("insert into resource2 (approverFirstName,approverLastName,approverTitle,resourceName,approverEmail) values (?,?,?,?,?)");
+    $stmt->bind_param("sssss",$firstName,$lastName,$title,$resource,$email);
+    $stmt->execute();
+    }
+
+
+function teardownFetchResourceInfoTest()
+{
+    include 'connect.php';
+    $stmt=$conn->prepare("delete from request2 where requesterId=?");
+    $testName="king@king.org";
+    $stmt->bind_param("s",$testName);
+    $stmt->execute();
+}
+
+
+function fetchResourceListSetup()
+{
+  //  include 'connect.php';
+    include 'connect.php';
+    $firstName="King";
+    $lastName="James";
+    $title="King";
+    $resource="Test File";
+    $email="king@king.org";
+    $stmt=$conn->prepare("insert into resource2 (approverFirstName,approverLastName,approverTitle,resourceName,approverEmail) values (?,?,?,?,?)");
+}
+
+function purgeApprovedSetup()
+{
+    include 'connect.php';
+     $stmt=$conn->prepare("insert into request2 (requesterId,requesterTitle,requesterTeam,resourceId,requestStatus)values(?,?,?,?,?)");
+      $requesterId="dave.test@test.org";
+    $requesterTitle='student';
+    $requesterTeam='CSAIT';
+    $resourceId='The Blue Room';
+    $requestStatus='approved';
+     $stmt->bind_param("sssss",$requesterId,$requesterTitle,$requesterTeam,$resourceId,$requestStatus);
+     $stmt->execute();
+     }
+
+
+     function fetchOrgNumber()
+{
+         include 'connect.php';
+         $jsonValues = $_COOKIE['accessHelper'] ?? '';
+         $cookieValues = json_decode($jsonValues, true);
+         //$orgId="test value";
+         $orgId = $cookieValues['orgId']??'';
+         return $orgId;
+         
 }
 
 ?>

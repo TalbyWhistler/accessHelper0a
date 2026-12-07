@@ -7,6 +7,15 @@
     $returnMessage='No backend function activated';
     switch($function)
     {
+        case 'loginBackendTestFunction':
+            {
+                $functionParams=$jsonInput["params"];
+                $email=$functionParams["email"];
+                $password=$functionParams["password"];
+                $returnMessage='Login has fired with email '. $email .' and password '.$password;
+                break;
+
+            }
         case 'loginAttempt':
             {
                 
@@ -28,18 +37,23 @@
                 $result=checkIfLoggedInB();
                 if ($result)
                     {
-                        $returnMessage='logged in';
+                        $returnMessage='blogged in';
                     }
                     else 
                         {
-                            $returnMessage='not logged in';
+                            $returnMessage='not blogged in';
                         }
                 //$returnMessage=checkIfLoggedInB();
-                return;
+                break;
             }
         case 'logout':
             {
                 $returnMessage=logout();
+                break;
+            }
+        case 'checkRank':
+            {
+                $returnMessage=checkRank();
                 break;
             }
     }

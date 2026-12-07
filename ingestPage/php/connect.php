@@ -9,10 +9,20 @@ $servername="localhost";
 $username = "webUser1";
 $password = "watersWeb";
 //$dbName = "unchartedWatersb";
-$dbName = "accessHelper0a";
+$dbName = "accessHelper1a";
+
+$DBusername='doadmin';
+$DBpassword='AVNS_WwsD_QdncGwpF8pHkut';
+//$DBName='defaultdb';
+$DBName='accessHelper1a';
+$DBservername='db-mysql-tor1-92147-do-user-47435575-0.j.db.ondigitalocean.com';
+//$DBport='8080';
+$DBport='25060';
+
+$conn = new mysqli($DBservername,$DBusername,$DBpassword,$DBName,$DBport);
 
 
-$conn = new mysqli($servername,$username,$password,$dbName);
+//$conn = new mysqli($servername,$username,$password,$dbName);
 $returnValue=false;
 if ($conn->connect_error)
     {

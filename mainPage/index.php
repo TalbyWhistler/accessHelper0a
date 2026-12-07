@@ -8,6 +8,13 @@
 </head>
 <body>
     <h1>Main Page</h1>
+    <button onclick="handleBackButton()">Back</button>
+    <script>
+                function handleBackButton()
+                {
+                    window.location.href="../loginPage/index.php";
+                }
+        </script>
     <?php include 'php/mainPageFrontEnd.php' ?>
     
 </body>

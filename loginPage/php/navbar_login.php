@@ -2,7 +2,7 @@
     include_once 'php/tools.php';
     $welcomeLink =
     "
-        <a href='../frontPage/index.php'>Welcome</a>
+        <a href='../welcome.php'>Welcome</a>
     ";
     $loginLink = 
     "   

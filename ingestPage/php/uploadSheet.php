@@ -1,8 +1,9 @@
 <?php 
     //echo 'UPLOAD SHEET!@';
-    include_once 'operations.php';
+    include 'operations.php';
    
-    $target_dir = "upload\\";
+   // $target_dir = "upload\\";
+    $target_dir = "upload/";
     $target_file = $target_dir . basename($_FILES["fileToUpload"]["name"]);
     $target_file_tmp = $_FILES["fileToUpload"]["tmp_name"];
     $uploadOk = 1;
@@ -11,6 +12,14 @@
     if (in_array($fileType,$allowedTypes))
         {
             echo '</br> This is an allowed file type';
+          //   $headerMessage="Location: ..//index.php?success=".$uploadOk;
+               // header($headerMessage);    
+         //   echo 
+         //   "
+         //       <script>
+         //           window.location.href='../index.php';
+         //       </script>
+         //   ";
             
         }
         else 
@@ -20,7 +29,8 @@
 
     if($uploadOk)
        {
-        clearUploadDirectory();
+      //  echo '<p>Made it into the second stanza</p>';
+        echo clearUploadDirectory();
         chdir('..');
         echo "<br/> Upload is reading ok";
         echo "<br />" . getcwd() . '\\' . $target_file;
@@ -43,10 +53,10 @@
             echo "<br/>Upload is reading not ok.";
             $uploadOk = 0;
         }
-
-    $headerMessage="Location: ..//index.php?success=".$uploadOk;
-    header($headerMessage);    
-    //header("Location: ..//index.php?success=1");
+///TURN BACK ON!
+     $headerMessage="Location: ../index.php?success=".$uploadOk;
+     header($headerMessage);    
+  //   header("Location: ..//index.php?success=1");
 
 
 
